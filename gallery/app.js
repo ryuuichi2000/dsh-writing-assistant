@@ -1712,7 +1712,7 @@ async function openWork(id, { keepScroll = false, quiet = false } = {}) {
 function closeViewer({ toLibrary = false } = {}) {
   const edit = editingBlock
   if (edit?.saving) return toast('正在保存这一段')
-  if (edit && $('#blk-editor')?.value !== (edit.block?.text || '')) {
+  if (blockEditDirty(edit)) {
     confirmDialog({ title: '放弃这段未保存的修改？', ok: '放弃修改', danger: true }, () => {
       endBlockEdit()
       closeViewer({ toLibrary })
@@ -1918,7 +1918,8 @@ function paintAside() {
 }
 
 function selectBlock(bid) {
-  if (editingBlock) return toast('先保存或取消正在改的那一段')
+  // 编辑框没动过就自动收起，直接选中新段落；真改过才提示保存或取消
+  if (editingBlock && !leaveBlockEditIfClean()) return
   selectedBlock = bid
   state.railMore = false
   $$('#viewer-body .blk').forEach((el) => el.classList.toggle('on', el.dataset.bid === bid))
@@ -2014,14 +2015,15 @@ function clearSelection() {
 }
 
 function startEditBlock(bid) {
-  if (editingBlock) return toast('先保存或取消正在改的那一段')
+  if (editingBlock && !leaveBlockEditIfClean()) return
   const block = currentWork?.blocks.find((x) => x.id === bid)
   const el = $(`#viewer-body .blk[data-bid="${bid}"]`)
   if (block && el) openBlockEditor({ block, el })
 }
 
 function startInsertBlock(gap) {
-  if (editingBlock || !currentWork) return
+  if (!currentWork) return
+  if (editingBlock && !leaveBlockEditIfClean()) return
   const anchor = currentWork.blocks.find((b) => b.id === gap.dataset.gap)
   const el = document.createElement('div')
   el.className = 'blk blk-new'
@@ -2059,21 +2061,51 @@ function openBlockEditor(edit) {
   ta.setSelectionRange(raw.length, raw.length)
 }
 
-// 取消编辑：把这一段恢复成渲染后的样子，编辑框消失，选中状态留着
-function cancelBlockEdit() {
+// 编辑框里到底有没有改动。新插入的段落原文是空串，写了内容才算改过。
+function blockEditDirty(edit = editingBlock) {
+  if (!edit) return false
+  const ta = $('#blk-editor')
+  if (!ta) return false
+  return ta.value !== (edit.block?.text || '')
+}
+
+// 想从正在编辑的这一段跳到别处时：
+// 一个字都没动，就直接把编辑框收掉，让这次点击继续；
+// 真改过内容才拦一下，免得手改被静默丢掉。
+function leaveBlockEditIfClean() {
+  const edit = editingBlock
+  if (!edit) return true
+  if (edit.saving) {
+    toast('正在保存这一段')
+    return false
+  }
+  if (blockEditDirty(edit)) {
+    toast('这一段改了还没保存，先点保存或取消')
+    return false
+  }
+  cancelBlockEdit({ keepSelection: false })
+  return true
+}
+
+// 取消编辑：把这一段恢复成渲染后的样子，编辑框消失，选中状态默认留着
+function cancelBlockEdit({ keepSelection = true } = {}) {
   const edit = editingBlock
   if (!edit || edit.saving) return
   endBlockEdit()
   if (edit.block) {
     const { id } = edit.block
     edit.el.outerHTML = blockHtml(currentWork.blocks.find((block) => block.id === id) || edit.block)
-    selectBlock(id)
-    $(`#viewer-body .blk[data-bid="${id}"]`)?.focus({ preventScroll: true })
+    if (keepSelection) {
+      selectBlock(id)
+      $(`#viewer-body .blk[data-bid="${id}"]`)?.focus({ preventScroll: true })
+    } else {
+      clearSelection()
+    }
   } else {
     edit.el.remove()
     paintBlockBar()
     paintAsideProgress()
-    edit.gap.focus({ preventScroll: true })
+    if (keepSelection) edit.gap.focus({ preventScroll: true })
   }
   applyPendingRefresh()
 }
@@ -2278,7 +2310,7 @@ async function promoteHeading(bid) {
 }
 
 function deleteBlock(bid) {
-  if (editingBlock) return toast('先保存或取消正在改的那一段')
+  if (editingBlock && !leaveBlockEditIfClean()) return
   const workId = currentWork?.id
   const b = currentWork?.blocks.find((x) => x.id === bid)
   if (!b) return
@@ -3397,11 +3429,14 @@ document.addEventListener('click', async (e) => {
     closeModal()
     return run && run()
   }
-  // 选块：正在编辑时不换块，给一句提示，免得手改被静默丢掉
+  // 选块：编辑框没动过就自动收起再换块；真改过内容才提示，免得手改被静默丢掉
   el = hit('#viewer-body .blk')
   if (el && !hit('.blk-editor') && !hit('.blk-editor-actions') && !hit('.blk-bar')) {
-    if (editingBlock) return toast('先保存或取消正在改的那一段')
-    selectBlock(el.dataset.bid)
+    const bid = el.dataset.bid
+    // 点的是正在编辑的那一块本身，不算「跳到别处」，保持编辑状态
+    if (editingBlock?.block?.id === bid) return
+    if (editingBlock && !leaveBlockEditIfClean()) return
+    selectBlock(bid)
     return
   }
 
@@ -3917,10 +3952,8 @@ document.addEventListener('dblclick', (e) => {
   if (!bid || type === 'hr' || type === 'section') return
   if (editingBlock?.block?.id === bid) return
   e.preventDefault()
-  if (editingBlock) {
-    // 正在改另一段：先按规则提示，别把手改的内容冲掉
-    return startEditBlock(bid)
-  }
+  // 正在改另一段且一个字没动：直接收起旧编辑框，双击进新段落
+  if (editingBlock && !leaveBlockEditIfClean()) return
   selectBlock(bid)
   startEditBlock(bid)
 })

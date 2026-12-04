@@ -1,6 +1,6 @@
 {
   "name": "dsh-writing-assistant",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "公众号文章、公文起草与深度研究三种写法的 DSH 写作台：内置写作与信源规则，共用稿件库、分块编辑、机检与 Word 导出。",
   "type": "module",
   "main": "lib/index.js",

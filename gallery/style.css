@@ -440,7 +440,9 @@ img { max-width: 100%; }
 .blk:focus-visible { outline: none; background: var(--row-selected); border-left-color: var(--accent); }
 .blk.section-label:focus-visible .section-mark { outline: 2px solid var(--accent); outline-offset: 2px; }
 .blk.on, .blk.editing { background: var(--accent-soft); border-left-color: var(--accent); }
-.blk.editing { padding-inline-end: var(--sp-4); }
+/* 编辑态不再套一层白框：淡红选中框本身就是编辑区，文字直接落在里面。
+   上下留足空间，按钮区用一条细线隔开，避免两层框贴得太近。 */
+.blk.editing { padding: 14px var(--sp-4) 12px 12px; }
 .blk-delete {
   display: none; position: absolute; inset-block-start: 0; inset-inline-end: 0;
   width: var(--sp-7); height: var(--sp-7); place-items: center;
@@ -460,9 +462,9 @@ img { max-width: 100%; }
 .blk-bar button { height: 26px; padding: 0 9px; font-size: 12.5px; color: var(--sheet); opacity: .92; white-space: nowrap; }
 .blk-bar button:hover { background: var(--accent); opacity: 1; }
 .blk-bar-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--desk-ink); }
-.blk-editor { display: block; width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--input-edge); border-radius: var(--sp-2); background: var(--sheet); color: var(--ink); font-family: var(--font-serif); font-size: 14px; line-height: 1.9; resize: vertical; }
-.blk-editor:focus-visible { outline: 1px solid var(--muted); outline-offset: -1px; }
-.blk-editor-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.blk-editor { display: block; width: 100%; min-height: 90px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); font-family: var(--font-serif); font-size: 14px; line-height: 1.9; resize: none; }
+.blk-editor:focus-visible { outline: none; }
+.blk-editor-actions { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .blk-editor-actions .hint { margin-right: auto; }
 
 /* ---------------- 弹层 ---------------- */
@@ -836,7 +838,7 @@ h1, h2, h3, h4, h5, h6,
 .check { display: inline-flex; align-items: center; gap: 9px; font-size: var(--fs-5); color: var(--ink); cursor: pointer; }
 .check input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
 .check span { line-height: 1.5; }
-/* 文本域不再显示右下角的拖拽角：高度按内容走，外观只留框 */
+/* 文本域不显示右下角拖拽角：块内编辑器的高度由内容算，外观只有外层选中框 */
 textarea.textarea, .textarea, .blk-editor, .marg-input, .big-input { resize: none; }
 
 /* 下拉列表：展开的选项单独给底色和字色，深色模式才不会一片糊 */
@@ -1021,7 +1023,7 @@ button.type:hover { background: var(--tone); }
 .wrow .wr button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); font-size: var(--fs-6); }
 
 
-/* ================= 视觉 v2 · 页面重排 ================= */
+/* ================= 视觉 v2 · 按交接包重排 ================= */
 .stage { background: var(--desk); }
 .mast { height: 60px; padding: 0 30px; gap: 35px; }
 .mark { font-size: 23px; letter-spacing: .02em; display: inline-flex; align-items: baseline; color: var(--ink); }
@@ -1274,7 +1276,7 @@ button.type:hover { background: var(--tone); }
 .modal-card { width: min(640px, 100%); }
 .modal-card.wide { width: min(800px, 100%); max-height: 82vh; }
 
-/* 阅读层、弹窗、任务状态 */
+/* 阅读层、弹窗、任务状态：按交接包第五节 */
 .viewer-bar .btn, .viewer-bar .act { min-height: 36px; font-size: 14px; }
 .viewer-bar .title { font-size: 15px; }
 .blk-bar .rbtn { width: 36px; height: 36px; }
@@ -1282,7 +1284,8 @@ button.type:hover { background: var(--tone); }
 .aside { width: clamp(300px, 25vw, 360px); }
 .viewer-split.aside-on { grid-template-columns: minmax(0, 1fr) clamp(300px, 25vw, 360px); gap: 20px; }
 .blk-editor, .blk-editor-actions { font: 17px/31.5px var(--font-read); }
-.blk-editor { padding: 10px 12px; }
+/* 窄屏同样不套内层白框：间距交给 .blk.editing */
+.blk-editor { padding: 0; }
 .modal-card { width: min(640px, 100%); }
 .modal-card.wide { width: min(800px, 100%); }
 .modal-card h2 { font: 22px/30px var(--font-read); }

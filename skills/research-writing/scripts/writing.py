@@ -108,6 +108,26 @@ ANTITHESIS_TAIL = re.compile(
     r"(?:抓掉的是|打掉的是|剩下的是|真正(?:重要|关键|值钱)的是|"
     r"靠的不是|缺的不是|不只是|不只在于|并不在于)[^。]{0,24}$"
 )
+
+# ---- 第 16 类：案例连排 / 句子没落地（language-rules.md 1.6 / 1.7） ----
+# 段落开头「又一个案例」的引子。只是定位器：真人稿也连着摆案例，
+# 区别在中间或末尾有没有一句把它们收起来的话。
+CASE_LEAD = re.compile(
+    r"^(?:《[^》]{1,20}》是)?(?:另(?:一个|一家|一例|外)|还有|再(?:比如|看|说)|"
+    r"比如|例如|后者的代表是|前者的代表是|路子类似|做法类似|类似的还有|"
+    r"与之类似的还有|同样的还有|另一头(?:也)?在)"
+)
+# 段首无主语、无指向的观察句：谁看到、看到什么、跟什么重合，都没交代。
+SUBJECTLESS_OPEN = re.compile(
+    r"^(?:于是|所以|因此|这样一来|这时候)?\s*(?:会|能|可以)?(?:看到|发现|注意到)"
+    r"[^。]{0,12}(?:一些|某种|重合|重叠|变化|趋势|分野|迹象)"
+    r"|^另一头(?:也)?在长|^剩下的(?:只能)?|^这就(?:带来|说明|意味着)"
+)
+# 「名词短语 + 其实很 + 形容词」这类压缩判断，念起来像提纲。
+COMPRESSED_JUDGMENT = re.compile(
+    r"[^，。；：\n]{2,14}的[^，。；：\n]{2,12}其实(?:很|挺|并|不|没)"
+    r"|[^，。；：\n]{2,14}的(?:条件|门槛|前提|关键|难点|核心)其实"
+)
 NGRAM_STOP = set("的了是在和与就都而及或也对把被让给从向于为以不没很更最太又还只才刚已将要会能可得地着过这那你我他她它们个些种样么什怎吗呢吧啊呀嘛其此该每各某些")
 
 
@@ -1489,7 +1509,7 @@ def check_draft(project: Path) -> tuple[list[tuple[str, str]], list[str]]:
         if VAGUE_ATTR.search(text) and "http" not in text and "《" not in text:
             issues.append(("WARN", f"疑似无署名归因：「{text[:48]}…」"))
         if ABSOLUTE.search(text):
-            issues.append(("WARN", f"绝对判断，核对范围与证据：「{text[:48]}…」"))
+            issues.append(("WARN", f"绝对判断，核对范围与证据：「{text[:48]}…」（前面已列举具体案例、这句只是给它们做归纳时，是有依据的判断，保留即可）"))
 
     empty_hits = [word for word in EMPTY_WORDS if word in plain]
     if empty_hits:
@@ -1565,7 +1585,7 @@ def check_draft(project: Path) -> tuple[list[tuple[str, str]], list[str]]:
         issues.append(("INFO", f"正文里有概括句：{'；'.join(outline_hits[:2])}——后面是否立刻跟了具体信息？是就保留"))
     tail_hits = [p[-40:] for p in paras if ANTITHESIS_TAIL.search(p)]
     if len(tail_hits) >= 3:
-        issues.append(("INFO", f"有 {len(tail_hits)} 段以对仗式判断收尾——这些概括里有没有新信息？没有的把其中一两段停在事实上"))
+        issues.append(("INFO", f"有 {len(tail_hits)} 段以对仗式判断收尾——这些概括里有没有新信息？只删重复本段事实的空转句，别把该有的归纳一起删掉"))
 
     # 短句独立成段：真人常态，不设上限；只提示「通篇都在下结论」这一种情形
     one_liners = [p for p in paras if len(re.sub(r"\s", "", p)) <= 30 and "。" in p]
@@ -1577,6 +1597,25 @@ def check_draft(project: Path) -> tuple[list[tuple[str, str]], list[str]]:
     hedge = sum(plain.count(w) for w in ("其实", "不过", "毕竟", "至少", "恐怕", "某种程度上", "说到底", "换句话说", "未必", "大概率"))
     if len(plain) >= 800 and hedge == 0:
         issues.append(("INFO", "全文没有一处留余地的语气词（其实 / 不过 / 毕竟 / 至少 / 恐怕 / 某种程度上 等）——真人行业稿里很常见，检查判断是不是句句都写满了"))
+
+    # 第 16 类：案例连排、段首悬空、压缩判断。全部只作回读提示。
+    case_run = case_run_max = 0
+    for p in paras:
+        if CASE_LEAD.search(p.strip()):
+            case_run += 1
+            case_run_max = max(case_run_max, case_run)
+        else:
+            case_run = 0
+    if case_run_max >= 2:
+        issues.append(("INFO", f"有连续 {case_run_max} 段以「另一个例子 / 还有 / 代表是」这类引子开头——案例之间或末尾有没有一句归纳或过渡？见 language-rules.md 1.6"))
+
+    subjectless = [p.strip()[:36] for p in paras if SUBJECTLESS_OPEN.search(p.strip())]
+    if subjectless:
+        issues.append(("INFO", f"有 {len(subjectless)} 处段首像是无主语、无指向的观察句：{'；'.join(subjectless[:2])}——补上「谁、对谁、哪件事」，见 1.7"))
+
+    compressed = [m.group(0).strip()[:30] for p in paras for m in COMPRESSED_JUDGMENT.finditer(p)]
+    if compressed:
+        issues.append(("INFO", f"有 {len(compressed)} 处压缩判断：{'；'.join(compressed[:2])}——能展开成有主语、有条件关系的完整句吗？见 1.7"))
 
     attributions = len(ATTR_RE.findall(plain))
     info.append(
