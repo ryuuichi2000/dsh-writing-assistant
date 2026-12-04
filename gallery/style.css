@@ -1021,7 +1021,7 @@ button.type:hover { background: var(--tone); }
 .wrow .wr button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); font-size: var(--fs-6); }
 
 
-/* ================= 视觉 v2 · 按交接包重排 ================= */
+/* ================= 视觉 v2 · 页面重排 ================= */
 .stage { background: var(--desk); }
 .mast { height: 60px; padding: 0 30px; gap: 35px; }
 .mark { font-size: 23px; letter-spacing: .02em; display: inline-flex; align-items: baseline; color: var(--ink); }
@@ -1274,7 +1274,7 @@ button.type:hover { background: var(--tone); }
 .modal-card { width: min(640px, 100%); }
 .modal-card.wide { width: min(800px, 100%); max-height: 82vh; }
 
-/* 阅读层、弹窗、任务状态：按交接包第五节 */
+/* 阅读层、弹窗、任务状态 */
 .viewer-bar .btn, .viewer-bar .act { min-height: 36px; font-size: 14px; }
 .viewer-bar .title { font-size: 15px; }
 .blk-bar .rbtn { width: 36px; height: 36px; }

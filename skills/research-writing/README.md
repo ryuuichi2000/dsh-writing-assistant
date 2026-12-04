@@ -40,6 +40,7 @@ DSH 写作插件的写作模块。一个 skill + 一套本地脚本 + 一个可�
 - **改写**：每条模式补上「什么时候保留」；把「模式是线索不是黑名单」变成可执行的判断顺序（事实 > 用户/文体 > 档案 > 清单 > 默认）。
 - **放弃**：8 位作者的 Voice Adoption 人格档案、按文体选参照的语料索引。前者与本模块「用户自己的档案」冲突；后者会把外部作者的腔调带进来，且会显著增加上下文。
 - **落点**：规则压进 `references/quality-gate.md`，不单独作为一个 skill 触发；写作、改稿、选区修改共用同一份清单。
+- **后来的校准**：只靠句式禁令会让模型从一个套路逃到另一个套路。`references/human-writing-samples.md` 补了 8 篇真人行业稿的语言习惯观察（只归纳共性，不蒸馏、不立配额），`references/language-rules.md` 把判断尺度改成**信息增量**，`quality-gate.md` 的第 14、15 类也随之从"警告"降级为回读线索。冲突时以样本观察为准。
 
 原文留档在 `vendor/humanizer-zh/`。
 
@@ -88,8 +89,15 @@ dsh-writing/
   references/
     voice.md                 语料 → 档案：收录、统计、八类特征、模板、冲突
     drafting.md              资料/描述 → 成文：台账、检索、大纲、逐节写
+    analysis-playbook.md     文章写作：任务拆解、证据口径、结构与文风
+    human-writing-samples.md 8 篇真人行业稿的语言习惯观察（尺度，不是规则/配额/模仿对象）
+    language-rules.md        容易写空写糊的地方与调整参考（判断尺度：信息增量）
+    deep-research.md         深度研究：信源、结构、引用、审查
+    deep-research-methods.md 深度研究：选角度、检索、同期比较、复核
     revise.md                预览 → 选区：请求协议、edits.json、patch、撤回
-    quality-gate.md          交付前：事实、13 类 AI 味、文章级检查
+    quality-gate.md          交付前：事实核对、语言线索清单、文章级回读
+    style-analysis.md        早期三篇脱敏样本观察（不是硬配额）
+    wechat-analysis/         文章写作起稿与审稿阶段的句子层参考
   scripts/
     writing.py               CLI（仅标准库）
     selftest.py              端到端自检

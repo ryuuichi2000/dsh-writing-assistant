@@ -1,6 +1,7 @@
 # 审稿与保真回读
 
 > 本文件位于 `references/wechat-analysis/`，是文章写作**审校、只润色、交稿前**的参考。先按 `../analysis-playbook.md` 第六节看判断和证据，再用本文件改句子，最后对原稿和来源回读。用户只要求改一段时守住选区。
+> 改句子的尺度是**信息增量**（`../language-rules.md`）：排比、显式连接词、短句独立成段、概括句作过渡（后面跟具体信息时）、设问收尾，在真人稿里都很常见，不必为了"去 AI 味"一并改掉。人的语言习惯见 [`../human-writing-samples.md`](../human-writing-samples.md)。
 
 ## 先改判断，再改句子
 

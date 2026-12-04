@@ -108,6 +108,8 @@ $DSH_HOME/writing-assistant/
 
 两个 skill 放在 `skills/` 里，随插件注册。若用户自己的 DSH 里装了同名 skill，那一份优先。
 
+`research-writing` 另带两份语言参考：`references/human-writing-samples.md`（8 篇真人署名行业稿的语言习惯观察，用作尺度）和 `references/language-rules.md`（容易写空、写糊的地方怎么调，判断尺度是信息增量）。两份都是参考，不是配额，也不是禁令；用户当场提出的写作要求高于默认值。
+
 公文当前保留 8 个文种：通告、函、纪要、通报、情况专报、讲话稿、工作总结、危机处置报告。
 
 ## HTTP 接口

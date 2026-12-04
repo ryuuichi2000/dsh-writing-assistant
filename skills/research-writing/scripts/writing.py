@@ -73,6 +73,41 @@ TRANSLATIONESE = [
     r"值得注意的是", r"与此同时", r"在这一?背景下", r"使得[^，。；]{1,14}得以",
     r"在[^，。；]{1,14}的背景下", r"就[^，。；]{1,14}而言", r"旨在", r"进一步地",
 ]
+
+# ---- 回读提示的机械线索（quality-gate.md 第 14、15 类） ----
+# 注意：这些只是「值得回看一眼」的定位器，全部以 INFO 输出。
+# 真人行业稿里排比、对仗、悬念式标题、短句独立成段、概括句过渡都很常见
+# （references/human-writing-samples.md），命中不代表有问题，更不该据此改稿。
+# 小标题里的悬空指代：读者还没读正文，不知道指什么。
+DANGLING_HEAD = re.compile(
+    r"接下来的|下一步|另一面|另一侧|起点|终点|转折点?|分水岭|十字路口|"
+    r"真正的门槛|真正的|看不见的|藏在|背后的|隐忧|暗流|新常态|旧逻辑|"
+    r"这才是|其实是|说到底|归根结底|本质上"
+)
+# 小标题里的「不是 A，是 B」/ 对仗。
+ANTITHESIS_HEAD = re.compile(
+    r"不是[^，,。：:]{1,16}[，,]\s*(?:而)?是|不再是[^，,。：:]{1,16}[，,]|"
+    r"[^，,。：:]{1,12}不(?:缺|在|是)[，,]\s*(?:缺|在|是)|"
+    r"不(?:缺|在|是)[^，,。：:]{0,12}[，,]\s*(?:缺|在|是)[^，,。：:]{0,16}"
+)
+# 结尾的对仗式收束：两个案例并排 + 一句对称总结。
+PARALLEL_ENDING = re.compile(
+    r"一个[^。；]{2,60}[；;]\s*一个[^。；]{2,60}|"
+    r"一边[^。；]{2,60}[；;，,]\s*一边[^。；]{2,60}|"
+    r"同样(?:的|是)[^。；]{2,40}[；;，,]\s*同样(?:的|是)|"
+    r"隔在中间的|区别只(?:是|在于)|差别只(?:是|在于)|"
+    r"不看[^，。；]{1,20}[，,]\s*看[^，。；]{1,20}"
+)
+# 概括句当过渡：提纲语言，不是正文。
+OUTLINE_TRANSITION = re.compile(
+    r"^[^。]{0,8}(?:加起来就是|指向同一个结果|只能写成|总结起来就是|"
+    r"说白了就是|换个说法|归根到底就是)"
+)
+# 判断句压成对仗（段落收尾）。
+ANTITHESIS_TAIL = re.compile(
+    r"(?:抓掉的是|打掉的是|剩下的是|真正(?:重要|关键|值钱)的是|"
+    r"靠的不是|缺的不是|不只是|不只在于|并不在于)[^。]{0,24}$"
+)
 NGRAM_STOP = set("的了是在和与就都而及或也对把被让给从向于为以不没很更最太又还只才刚已将要会能可得地着过这那你我他她它们个些种样么什怎吗呢吧啊呀嘛其此该每各某些")
 
 
@@ -1496,6 +1531,52 @@ def check_draft(project: Path) -> tuple[list[tuple[str, str]], list[str]]:
 
     if len(plain) < 200:
         issues.append(("WARN", f"正文只有 {len(plain)} 字，先确认这是不是完整成稿"))
+
+    # ---- 回读提示：小标题 / 结尾 / 段落（quality-gate.md 第 14、15 类） ----
+    # 这些全是 INFO，不是 WARN：真人行业稿里排比、对仗、短句独立成段、设问收尾都很常见
+    # （见 references/human-writing-samples.md）。命中只提示回读上下文看信息增量，
+    # 不该逼模型为了过检查去修剪人的写法。
+    heads = [
+        re.sub(r"^\s*(?:[一二三四五六七八九十]+[、.．]|第[一二三四五六七八九十]+[节部分]|[\d]+[.、．])\s*", "",
+               b["raw"].lstrip("#").strip()).strip()
+        for b in blocks
+        if b["type"] == "heading" and b.get("section") and not is_sources_section(b["section"])
+    ]
+    for head in heads:
+        if not head:
+            continue
+        if ANTITHESIS_HEAD.search(head):
+            issues.append(("INFO", f"小标题用了对仗或「不是 A，是 B」：「{head}」——遮住正文时读者还认得出这一节吗？认得出就保留"))
+        elif DANGLING_HEAD.search(head) and not re.search(r"[\d%]|《》", head):
+            issues.append(("INFO", f"小标题含悬空指代或抽象词：「{head}」——遮住正文时读者还认得出这一节吗？认得出就保留"))
+        elif len(re.sub(r"[\s，,、：:？?！!]", "", head)) <= 5:
+            issues.append(("INFO", f"小标题过短（{head}），确认遮住正文后读者还认得出对象"))
+
+    paras = [b["raw"].strip() for b in body_blocks if b["type"] == "para"]
+    if paras:
+        last = paras[-1]
+        if PARALLEL_ENDING.search(last):
+            issues.append(("INFO", "结尾有对仗或对称句——全文判断说明白了吗？往外推的这句有没有在重复前文？补一句「收」即可，原句通常可以留"))
+        if len(last) < 80:
+            issues.append(("INFO", f"结尾段只有 {len(last)} 字，确认它把全文判断说明白了"))
+
+    outline_hits = [p[:40] for p in paras if OUTLINE_TRANSITION.search(p)]
+    if outline_hits:
+        issues.append(("INFO", f"正文里有概括句：{'；'.join(outline_hits[:2])}——后面是否立刻跟了具体信息？是就保留"))
+    tail_hits = [p[-40:] for p in paras if ANTITHESIS_TAIL.search(p)]
+    if len(tail_hits) >= 3:
+        issues.append(("INFO", f"有 {len(tail_hits)} 段以对仗式判断收尾——这些概括里有没有新信息？没有的把其中一两段停在事实上"))
+
+    # 短句独立成段：真人常态，不设上限；只提示「通篇都在下结论」这一种情形
+    one_liners = [p for p in paras if len(re.sub(r"\s", "", p)) <= 30 and "。" in p]
+    abstract_ones = [p for p in one_liners if not re.search(r"\d|《》|「」|“”", p)]
+    if one_liners and len(abstract_ones) == len(one_liners) and len(one_liners) >= 4:
+        issues.append(("INFO", f"{len(one_liners)} 处独立成段的短句都是概括性判断，通篇可能显得一直在下结论——可考虑把几句并回段落"))
+
+    # 语言松紧度：留余地的词一次都没有，往往说明句子被修得太干净
+    hedge = sum(plain.count(w) for w in ("其实", "不过", "毕竟", "至少", "恐怕", "某种程度上", "说到底", "换句话说", "未必", "大概率"))
+    if len(plain) >= 800 and hedge == 0:
+        issues.append(("INFO", "全文没有一处留余地的语气词（其实 / 不过 / 毕竟 / 至少 / 恐怕 / 某种程度上 等）——真人行业稿里很常见，检查判断是不是句句都写满了"))
 
     attributions = len(ATTR_RE.findall(plain))
     info.append(
